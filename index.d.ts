@@ -27,7 +27,8 @@ export type ArbitraryTuple<Ts extends [unknown, ...unknown[]]> = {
 /**
  * Property predicate: return `true` or nothing to pass; throwing, or returning
  * anything else, fails the property. Sync or async. With fast-check 5 it
- * receives the execution context (`{signal}`) after the generated values.
+ * receives the execution context (`{signal}`) after the generated values, so wrap
+ * a function with optional parameters: `s => isValid(s)`.
  * @see https://github.com/uhop/tape-six-fast-check#tprop
  */
 export type PropPredicate<Ts extends [unknown, ...unknown[]]> = (

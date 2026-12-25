@@ -53,7 +53,7 @@ await t.prop(arbitraries, predicate, options?, msg?)
 Runs the given property with `fc.assert()` and reports one aggregate assertion on the current test. Returns the full fast-check [run details](https://fast-check.dev/docs/reference/runners/#run-details).
 
 - `arbitraries` — a non-empty **array** of fast-check arbitraries, one per predicate argument.
-- `predicate` — the property body: `(...values) => boolean | void | Promise<boolean | void>`. **Return `true` or nothing to pass.** Throwing, or returning anything else, fails. Sync or async. With fast-check 5, the predicate also receives the [execution context](https://fast-check.dev/docs/api/interfaces/PredicateExecutionContext/) after the values.
+- `predicate` — the property body: `(...values) => boolean | void | Promise<boolean | void>`. **Return `true` or nothing to pass.** Throwing, or returning anything else, fails. Sync or async. With fast-check 5, the predicate also receives the [execution context](https://fast-check.dev/docs/api/interfaces/PredicateExecutionContext/) after the values. If a function takes optional, default, or rest parameters, wrap it, as in `s => isValid(s)`: passed directly, `isValid` takes the context as its option.
 - `options` — [`fc.assert()` parameters](https://fast-check.dev/docs/api/interfaces/Parameters/): `numRuns`, `seed`, `path`, `endOnFailure`, `plugins`, …
 - `msg` — the assertion name (defaults to `'property holds'`). May take the options slot: `t.prop(arbs, predicate, 'name')`.
 
@@ -182,6 +182,7 @@ The `pure-rand` entries are needed because import maps don't apply a package's `
 
 ## Release notes
 
+- 1.1.0 — fast-check 5 support (fast-check 4 now needs 4.11.0 or later), failures that show the counterexample as text and the number of skipped inputs, an agent skill for writing property tests. With fast-check 5, a predicate gets one more argument: see [`t.prop()`](#tprop).
 - 1.0.0 — Initial release: `t.prop()`, `t.scheduler()`, TypeScript augmentation of `Tester`.
 
 ## License

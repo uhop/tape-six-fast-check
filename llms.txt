@@ -25,7 +25,7 @@ test('addition is commutative', async t => {
 Runs the property with `fc.assert()` and reports one aggregate assertion on the current test. Returns the fast-check `RunDetails`.
 
 - `arbitraries` — non-empty array of fast-check arbitraries, one per predicate argument.
-- `predicate` — `(...values) => boolean | void | Promise<boolean | void>`; **return `true` or nothing to pass**; throwing, or returning anything else, fails; sync or async. With fast-check 5 it also receives the execution context `{signal}` after the values. Do not call `t.*` assertions inside — the predicate runs up to `numRuns` times.
+- `predicate` — `(...values) => boolean | void | Promise<boolean | void>`; **return `true` or nothing to pass**; throwing, or returning anything else, fails; sync or async. With fast-check 5 it also receives the execution context `{signal}` after the values, so wrap a function with optional, default, or rest parameters: `s => isValid(s)`. Do not call `t.*` assertions inside — the predicate runs up to `numRuns` times.
 - `options` — `fc.assert()` parameters (`numRuns`, `seed`, `path`, `endOnFailure`, `plugins`, …). Time limits and hooks are plugins: `{plugins: [fc.timeout(1000), fc.beforeEach(reset)]}`. A plugin that throws fails the assertion, with its error in `actual.error`. The message may take this slot: `t.prop(arbs, predicate, 'name')`.
 - `msg` — assertion name; defaults to `'property holds'`.
 

@@ -1,6 +1,6 @@
 {
   "name": "tape-six-fast-check",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Property-based testing plugin for tape-six powered by fast-check: t.prop() and t.scheduler() tester methods with structured counterexamples, seeds, and replay.",
   "type": "module",
   "main": "index.js",
