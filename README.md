@@ -148,6 +148,10 @@ await t.prop([fc.integer(), fc.string()], (n, s) => typeof n === 'number' && s.l
 
 Exported helper types: `ArbitraryTuple`, `PropPredicate`, `SchedulerBody`, `SchedulerOptions`.
 
+## AI agents
+
+The package ships an [Agent Skill](https://agentskills.io/) that teaches coding agents to write property tests with it: how to choose a property, aim the generators, and read a failure. Point your agent at `node_modules/tape-six-fast-check/skills/write-properties/SKILL.md`, or copy that folder to where your agent keeps its skills, such as `.claude/skills/`.
+
 ## In the browser
 
 tape-six runs browser tests off plain ES modules and an import map served by `tape6-server` — the setup is documented in the tape-six wiki: [Set-up tests](https://github.com/uhop/tape-six/wiki/Set-up-tests) and [Environment ‐ Browsers](https://github.com/uhop/tape-six/wiki/Environment-‐-Browsers). To use `t.prop()` / `t.scheduler()` there, extend that import map with this package, `fast-check`, and the `pure-rand` subpaths fast-check imports:

@@ -7,6 +7,7 @@ A single-module plugin connecting two stable public APIs: tape-six's tester exte
 ```
 index.js       # implementation: t.prop, t.scheduler, registration
 index.d.ts     # types + docs, incl. the tape-six Tester interface augmentation
+skills/        # the write-properties Agent Skill, shipped through npm
 tests/         # tape-six test suite (fast-check is the subject and a devDep)
 ```
 

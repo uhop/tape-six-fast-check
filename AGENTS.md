@@ -34,6 +34,7 @@ tape-six-fast-check/
 ├── index.js          # The whole plugin: t.prop, t.scheduler, registration
 ├── index.d.ts        # TypeScript definitions + the tape-six Tester augmentation (sole source of types + docs)
 ├── package.json      # Package config; "tape6" section configures test discovery
+├── skills/           # Agent Skill shipped to consumers through npm: write-properties
 └── tests/
     ├── test-prop.js        # t.prop functionality (incl. failure paths via a fake tester)
     ├── test-scheduler.js   # t.scheduler functionality
@@ -77,6 +78,7 @@ test('addition is commutative', async t => {
 
 - **Do not add runtime dependencies.** Peers stay peers.
 - **Never special-case fast-check's errors with text parsing** — structured run details are the only data source.
+- `skills/write-properties/SKILL.md` teaches the public API to agents: update it with any change to the API or to the fast-check versions it names, and run its code blocks.
 - All public API is typed in `index.d.ts` (including the `declare module 'tape-six'` Tester augmentation). Keep `index.js` and `index.d.ts` in sync.
 - The module exports nothing at runtime — it is a side-effect plugin; the API surface is the two tester methods.
 - Always `await` `t.prop(...)` / `t.scheduler(...)` — the assertion reports when the run completes.

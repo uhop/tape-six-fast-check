@@ -60,6 +60,7 @@
   "files": [
     "index.js",
     "index.d.ts",
+    "skills",
     "llms.txt",
     "llms-full.txt"
   ],
