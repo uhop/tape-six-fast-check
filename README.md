@@ -9,7 +9,7 @@ ES modules, TypeScript bindings included. Works wherever tape-six and fast-check
 
 ```js
 import test from 'tape-six';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import 'tape-six-fast-check';
 
 test('sorting is idempotent', async t => {
@@ -26,7 +26,7 @@ test('sorting is idempotent', async t => {
 ```
 
 - **On success:** one counted, named passing assertion — visible in the plan and the TAP output like any other `t.*` assertion.
-- **On failure:** one failing assertion carrying the shrunk counterexample, the seed, and the replay path as **structured data** (read from `fc.check()` run details, never parsed from message text), located at the `t.prop()` call site.
+- **On failure:** one failing assertion carrying the shrunk counterexample, the seed, and the replay path as **structured data** (read from fast-check's run details, never parsed from message text), located at the `t.prop()` call site.
 
 ## Install
 
@@ -34,7 +34,7 @@ test('sorting is idempotent', async t => {
 npm install --save-dev tape-six-fast-check tape-six fast-check
 ```
 
-`tape-six` (≥ 1.16.0) and `fast-check` (≥ 4) are **peer dependencies** — your project supplies them; the plugin pins neither.
+`tape-six` (1.16.0 or later) and `fast-check` (4.11.0 or later, or 5) are **peer dependencies** — your project supplies them; the plugin pins neither.
 
 ## Usage
 
@@ -50,11 +50,11 @@ import 'tape-six-fast-check';
 await t.prop(arbitraries, predicate, options?, msg?)
 ```
 
-Runs `fc.check()` over the given property and reports one aggregate assertion on the current test. Returns the full fast-check [run details](https://fast-check.dev/docs/core-blocks/runners/#check).
+Runs the given property with `fc.assert()` and reports one aggregate assertion on the current test. Returns the full fast-check [run details](https://fast-check.dev/docs/reference/runners/#run-details).
 
 - `arbitraries` — a non-empty **array** of fast-check arbitraries, one per predicate argument.
-- `predicate` — the property body: `(...values) => boolean | void | Promise<boolean | void>`. **Throw or return `false` to fail**; any other outcome passes. Sync or async.
-- `options` — [`fc.check()` parameters](https://fast-check.dev/docs/configuration/user-definable-values/): `numRuns`, `seed`, `path`, `endOnFailure`, …
+- `predicate` — the property body: `(...values) => boolean | void | Promise<boolean | void>`. **Throw or return `false` to fail**; any other outcome passes. Sync or async. With fast-check 5, the predicate also receives the [execution context](https://fast-check.dev/docs/api/interfaces/PredicateExecutionContext/) after the values.
+- `options` — [`fc.assert()` parameters](https://fast-check.dev/docs/api/interfaces/Parameters/): `numRuns`, `seed`, `path`, `endOnFailure`, `plugins`, …
 - `msg` — the assertion name (defaults to `'property holds'`). May take the options slot: `t.prop(arbs, predicate, 'name')`.
 
 Do **not** call `t.*` assertions inside the predicate — it runs up to `numRuns` times, so every inner assertion would be re-reported on each run. Signal through the return value or by throwing; the plugin reports a single aggregate assertion per `t.prop()` call.
@@ -77,13 +77,30 @@ await t.prop([fc.array(fc.integer())], mySortIsStable, {
 });
 ```
 
+### Plugins
+
+fast-check [plugins](https://fast-check.dev/docs/reference/configuration/plugins/) set time limits, run hooks around each run, and skip repeated values. Pass them in `options.plugins`:
+
+```js
+await t.prop(
+  [fc.webPath()],
+  async (path, {signal}) => (await fetch(base + path, {signal})).status < 500,
+  {plugins: [fc.timeout(1000)]},
+  'no path crashes the server'
+);
+```
+
+With fast-check 5, `fc.timeout()` aborts `signal` when the time is up. fast-check 4 has the same plugins, but passes no context to the predicate.
+
+A plugin that throws fails the assertion, and its error is reported as structured data. For example, `fc.interruptAfterTimeLimit(5000, {failOnInterrupt: true})` fails a property that is still running after five seconds.
+
 ### t.scheduler()
 
 ```js
 await t.scheduler(body, options?, msg?)
 ```
 
-Race-condition testing sugar over `fc.asyncProperty(fc.scheduler(), body)`. The `body` receives fast-check's cooperative [scheduler](https://fast-check.dev/docs/advanced/race-conditions/): wrap promises with `s.schedule(...)` (or `s.scheduleFunction(...)`), drain with `await s.waitAll()`, and fast-check explores task interleavings across runs. Throw or return `false` to fail; the same aggregate reporting and replay mechanics as `t.prop()` apply.
+Race-condition testing sugar over `fc.asyncProperty(fc.scheduler(), body)`. The `body` receives fast-check's cooperative [scheduler](https://fast-check.dev/docs/advanced/race-conditions/): wrap promises with `s.schedule(...)` (or `s.scheduleFunction(...)`), drain with `await s.waitIdle()`, and fast-check explores task interleavings across runs. If you hold a promise for the final result, such as a queue's completion, use `await s.waitFor(promise)`: it runs scheduled tasks until that promise settles. Throw or return `false` to fail; the same aggregate reporting and replay mechanics as `t.prop()` apply.
 
 - `options` additionally accepts `act` — passed through to `fc.scheduler({act})` (for React-style wrappers).
 
@@ -93,7 +110,7 @@ test('last write wins regardless of interleaving', async t => {
     let state = 'initial';
     s.schedule(Promise.resolve()).then(() => (state = 'a'));
     s.schedule(Promise.resolve()).then(() => (state = 'b'));
-    await s.waitAll();
+    await s.waitIdle();
     return state !== 'initial';
   }, 'some write always lands');
 });
@@ -123,20 +140,16 @@ tape-six runs browser tests off plain ES modules and an import map served by `ta
       "fast-check": "/node_modules/fast-check/lib/fast-check.js",
       "pure-rand/distribution/uniformBigInt": "/node_modules/pure-rand/lib/esm/distribution/uniformBigInt.js",
       "pure-rand/distribution/uniformInt": "/node_modules/pure-rand/lib/esm/distribution/uniformInt.js",
-      "pure-rand/generator/congruential32": "/node_modules/pure-rand/lib/esm/generator/congruential32.js",
-      "pure-rand/generator/mersenne": "/node_modules/pure-rand/lib/esm/generator/mersenne.js",
-      "pure-rand/generator/xoroshiro128plus": "/node_modules/pure-rand/lib/esm/generator/xoroshiro128plus.js",
-      "pure-rand/generator/xorshift128plus": "/node_modules/pure-rand/lib/esm/generator/xorshift128plus.js",
-      "pure-rand/utils/skipN": "/node_modules/pure-rand/lib/esm/utils/skipN.js"
+      "pure-rand/generator/xorshift128plus": "/node_modules/pure-rand/lib/esm/generator/xorshift128plus.js"
     }
   }
 </script>
 ```
 
-The `pure-rand` entries are needed because import maps don't apply a package's `exports` table: fast-check imports extensionless subpaths (`pure-rand/utils/skipN`), so each one is mapped to its `.js` file explicitly. The list mirrors fast-check 4.9.0 — re-check it after a major fast-check bump. Alternatively, a single CDN entry replaces the `fast-check` _and_ `pure-rand` lines — the CDN resolves the dependency itself:
+The `pure-rand` entries are needed because import maps don't apply a package's `exports` table: fast-check imports extensionless subpaths (`pure-rand/distribution/uniformInt`), so each one is mapped to its `.js` file explicitly. The list mirrors fast-check 5.0.1. fast-check 4.11 also imports `generator/congruential32`, `generator/mersenne`, `generator/xoroshiro128plus`, and `utils/skipN`, which map the same way. Alternatively, a single CDN entry replaces the `fast-check` _and_ `pure-rand` lines — the CDN resolves the dependency itself:
 
 ```json
-"fast-check": "https://cdn.jsdelivr.net/npm/fast-check@4/+esm"
+"fast-check": "https://cdn.jsdelivr.net/npm/fast-check@5/+esm"
 ```
 
 ## Release notes

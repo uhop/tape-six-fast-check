@@ -1,6 +1,6 @@
 // @ts-self-types="./index.d.ts"
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {registerTesterMethod} from 'tape-six/Tester.js';
 
 // the options slot can hold the message: t.prop(arbs, predicate, 'msg')
@@ -8,9 +8,28 @@ const splitTail = (options, msg) =>
   typeof options == 'string' && msg === undefined ? [{}, options] : [options || {}, msg];
 
 const runChecked = async (tester, property, params, msg, marker, operator) => {
-  const details = await fc.check(property, params);
-  const assertion = {ok: !details.failed, message: msg, marker, operator};
-  if (details.failed) {
+  let details, ok, error;
+  const collector = () => ({
+    onAllRunsComplete(result) {
+      details = result;
+      ok = !result.failed;
+      error = result.errorInstance;
+    }
+  });
+  try {
+    await fc.assert(property, {
+      ...params,
+      noDefaultPlugins: true,
+      plugins: [...(params.plugins ?? []), collector]
+    });
+  } catch (reason) {
+    if (!details) throw reason;
+    // a plugin fails a run by throwing, as fc.interruptAfterTimeLimit's failOnInterrupt does
+    ok = false;
+    error ??= reason;
+  }
+  const assertion = {ok, message: msg, marker, operator};
+  if (!ok) {
     assertion.expected = true;
     // structured run details only — never parsed from fc's report text
     assertion.actual = {
@@ -19,7 +38,7 @@ const runChecked = async (tester, property, params, msg, marker, operator) => {
       path: details.counterexamplePath,
       numRuns: details.numRuns,
       numShrinks: details.numShrinks,
-      error: details.errorInstance
+      error
     };
   }
   tester.reportAssertion(assertion);
@@ -33,9 +52,9 @@ async function prop(arbitraries, predicate, options, msg) {
   const [params, message] = splitTail(options, msg);
   return runChecked(
     this,
-    // async wrapper: accepts sync and async predicates alike
+    // deprecated in fast-check 5, but `property` is synchronous in 4
     // @ts-expect-error TS2556 — a variable-length array can't satisfy the tuple-rest signature
-    fc.asyncProperty(...arbitraries, async (...values) => predicate(...values)),
+    fc.asyncProperty(...arbitraries, predicate),
     params,
     message || 'property holds',
     new Error(), // created here → stackList[1] (default markerIndex) is the caller
@@ -48,7 +67,7 @@ async function schedulerMethod(body, options, msg) {
   const [{act, ...params}, message] = splitTail(options, msg);
   return runChecked(
     this,
-    fc.asyncProperty(fc.scheduler(act && {act}), async s => body(s)),
+    fc.asyncProperty(fc.scheduler(act && {act}), body),
     params,
     message || 'scheduled property holds',
     new Error(),

@@ -1,5 +1,5 @@
 import test from 'tape-six';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import 'tape-six-fast-check';
 
@@ -74,6 +74,101 @@ test('t.prop: a throwing predicate fails and captures the error', async t => {
   t.ok(details.failed, 'the property failed');
   t.equal(fake.reported[0].actual.error, boom, 'the thrown error rides the structured payload');
 });
+
+test('t.prop: a plugin that throws fails the assertion with its error', async t => {
+  const fake = fakeTester();
+  const boom = new Error('boom');
+  const details = await t.prop.call(fake, [fc.nat()], n => n >= 0, {
+    plugins: [
+      () => ({
+        onAllRunsComplete() {
+          throw boom;
+        }
+      })
+    ]
+  });
+  t.notOk(details.failed, 'the property itself held');
+  t.equal(fake.reported.length, 1, 'exactly one aggregate assertion');
+  t.equal(fake.reported[0].ok, false, 'the assertion failed');
+  t.equal(fake.reported[0].actual.error, boom, "the plugin's error rides the structured payload");
+});
+
+test("t.prop: the property's own error wins over a plugin's", async t => {
+  const fake = fakeTester();
+  const boom = new Error('boom');
+  await t.prop.call(
+    fake,
+    [fc.nat()],
+    () => {
+      throw boom;
+    },
+    {
+      plugins: [
+        () => ({
+          onAllRunsComplete() {
+            throw new Error('from the plugin');
+          }
+        })
+      ]
+    }
+  );
+  t.equal(fake.reported[0].actual.error, boom, 'the thrown error is reported');
+});
+
+test('t.prop: plugins from the options run beside the reporting', async t => {
+  const fake = fakeTester();
+  let count = 0;
+  await t.prop.call(fake, [fc.nat()], n => n >= 0, {
+    numRuns: 5,
+    plugins: [fc.beforeEach(() => void ++count)]
+  });
+  t.equal(count, 5, 'the hook ran before each run');
+  t.equal(fake.reported[0].ok, true, 'the assertion passed');
+});
+
+test('t.prop: a run that cannot start rejects and reports nothing', async t => {
+  const fake = fakeTester();
+  const plugins = [
+    () => {
+      throw new RangeError('bad plugin');
+    }
+  ];
+  await t.rejects(
+    t.prop.call(fake, [fc.nat()], n => n >= 0, {plugins}),
+    RangeError
+  );
+  t.equal(fake.reported.length, 0, 'no assertion');
+});
+
+test(
+  't.prop: the predicate receives the execution context after its values',
+  {skip: fc.__version.startsWith('4.')},
+  async t => {
+    const fake = fakeTester();
+    await t.prop.call(fake, [fc.nat()], (_, {signal}) => signal instanceof AbortSignal, {
+      plugins: [fc.timeout(10_000)]
+    });
+    t.equal(fake.reported[0].ok, true, 'fc.timeout supplies the signal');
+  }
+);
+
+test(
+  't.prop: fc.timeout fails a slow synchronous predicate',
+  {skip: fc.__version.startsWith('4.')},
+  async t => {
+    const fake = fakeTester();
+    const spin = () => {
+      const end = performance.now() + 20;
+      while (performance.now() < end);
+    };
+    await t.prop.call(fake, [fc.nat()], spin, {
+      numRuns: 1,
+      endOnFailure: true,
+      plugins: [fc.timeout(1)]
+    });
+    t.equal(fake.reported[0].ok, false, 'the assertion failed');
+  }
+);
 
 test('t.prop: async predicates are supported', async t => {
   const details = await t.prop(

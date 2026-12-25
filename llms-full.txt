@@ -1,6 +1,6 @@
 # tape-six-fast-check — full reference
 
-> Property-based testing plugin for tape-six powered by fast-check. Registers two tester methods — `t.prop()` (properties) and `t.scheduler()` (race conditions) — each reporting one aggregate counted assertion with structured counterexample/seed/path data read from `fc.check()` run details (never parsed from text). ES modules only; no build step; no runtime dependencies. Peer dependencies: tape-six ^1.16.0 (`registerTesterMethod`, `Tester.reportAssertion`), fast-check ^4 (`RunDetails`).
+> Property-based testing plugin for tape-six powered by fast-check. Registers two tester methods — `t.prop()` (properties) and `t.scheduler()` (race conditions) — each reporting one aggregate counted assertion with structured counterexample/seed/path data read from fast-check's run details (never parsed from text). ES modules only; no build step; no runtime dependencies. Peer dependencies: tape-six ^1.16.0 (`registerTesterMethod`, `Tester.reportAssertion`), fast-check ^4.11.0 or ^5.0.0 (`fc.assert()` with plugins, `RunDetails`).
 
 ## Install
 
@@ -20,26 +20,28 @@ Import it once in every test file that uses `t.prop` / `t.scheduler`. A name col
 
 ## await t.prop(arbitraries, predicate, options?, msg?)
 
-Runs `fc.check(fc.asyncProperty(...arbitraries, predicate))` and reports **one aggregate assertion** on the current test, regardless of how many cases fast-check executed. Returns the full `RunDetails` object from `fc.check()`.
+Runs `fc.assert(fc.asyncProperty(...arbitraries, predicate), options)` and reports **one aggregate assertion** on the current test, regardless of how many cases fast-check executed. Returns the full `RunDetails` object, collected by a plugin of its own; fast-check's default reporter is off.
 
 Parameters:
 
 - `arbitraries` — non-empty **array** of fast-check arbitraries, one per predicate argument. `TypeError` (rejected promise) on an empty or non-array value.
-- `predicate` — `(...values) => boolean | void | Promise<boolean | void>`. Sync or async; the plugin wraps it in `fc.asyncProperty`, so both work identically. **Contract: throw or return `false` to fail; any other outcome passes.** Do not call `t.*` assertions inside the predicate — it runs up to `numRuns` times and every inner assertion would re-report on each run. `TypeError` on a non-function.
-- `options` — `fc.check()` parameters passed through verbatim: `numRuns` (default 100), `seed`, `path`, `endOnFailure`, `interruptAfterTimeInMs`, `skipEqualValues`, `verbose`, `examples`, … The message may take this slot when no options are needed.
+- `predicate` — `(...values) => boolean | void | Promise<boolean | void>`. Sync or async; `fc.asyncProperty` receives it unwrapped. With fast-check 5 it also receives the execution context (`{signal}`, set by plugins such as `fc.timeout`) after the values; fast-check 4 passes the values alone. **Contract: throw or return `false` to fail; any other outcome passes.** Do not call `t.*` assertions inside the predicate — it runs up to `numRuns` times and every inner assertion would re-report on each run. `TypeError` on a non-function.
+- `options` — `fc.assert()` parameters: `numRuns` (default 100), `seed`, `path`, `endOnFailure`, `verbose`, `examples`, `plugins`, … `noDefaultPlugins` is always `true`, since this package reports the run. The message may take this slot when no options are needed.
+- `options.plugins` — fast-check plugins: `fc.timeout(ms)`, `fc.interruptAfterTimeLimit(ms, {failOnInterrupt})`, `fc.skipEqualValues()`, `fc.ignoreEqualValues()`, `fc.unbiased()`, `fc.beforeEach(fn)`, `fc.afterEach(fn)`, or your own. They replace the parameters of the same names, which fast-check 5 dropped. A plugin that throws fails the assertion.
 - `msg` — assertion name; defaults to `'property holds'`.
 
 Reporting:
 
 - **Success:** `{ok: true, message, marker, operator: 'prop'}` — a lean counted pass.
-- **Failure:** additionally `expected: true` and `actual: {counterexample, seed, path, numRuns, numShrinks, error}` — all read from `RunDetails` (`counterexample`, `seed`, `counterexamplePath`, `numRuns`, `numShrinks`, `errorInstance`). No text parsing anywhere.
+- **Failure:** additionally `expected: true` and `actual: {counterexample, seed, path, numRuns, numShrinks, error}` — all read from `RunDetails` (`counterexample`, `seed`, `counterexamplePath`, `numRuns`, `numShrinks`, `errorInstance`). When the property holds and a plugin throws, `error` is what the plugin threw. No text parsing anywhere.
+- **No report:** when fast-check rejects before the run starts, such as on a plugin that throws while it is created, `t.prop()` rejects with that error.
 - The assertion's source location points at the `t.prop()` call site (marker captured in the method's own frame; tape-six resolves `stackList[1]`).
 
 Example:
 
 ```js
 import test from 'tape-six';
-import fc from 'fast-check';
+import * as fc from 'fast-check'; // fast-check 5 has no default export
 import 'tape-six-fast-check';
 
 test('JSON round-trips plain objects', async t => {
@@ -71,12 +73,12 @@ const details = await t.prop([fc.nat()], n => n >= 0);
 
 ## await t.scheduler(body, options?, msg?)
 
-Race-condition sugar: runs `fc.check(fc.asyncProperty(fc.scheduler(act?), body))`. Same aggregate reporting (operator `'scheduler'`, default message `'scheduled property holds'`), same replay mechanics, same return value (`RunDetails<[Scheduler]>`).
+Race-condition sugar: runs `fc.assert(fc.asyncProperty(fc.scheduler(act?), body), options)`. Same aggregate reporting (operator `'scheduler'`, default message `'scheduled property holds'`), same replay mechanics, same return value (`RunDetails<[Scheduler]>`).
 
 Parameters:
 
-- `body` — `(s: Scheduler) => boolean | void | Promise<boolean | void>`. Wrap promises with `s.schedule(promise)` or functions with `s.scheduleFunction(fn)`, then drain with `await s.waitAll()` (or `s.waitFor(promise)`); fast-check permutes the resolution order across runs to explore interleavings. Throw or return `false` to fail. `TypeError` on a non-function.
-- `options` — `fc.check()` parameters **plus** optional `act`, which is split out and forwarded to `fc.scheduler({act})` (React-style act wrappers). The message may take this slot.
+- `body` — `(s: Scheduler) => boolean | void | Promise<boolean | void>`. Wrap promises with `s.schedule(promise)` or functions with `s.scheduleFunction(fn)`, then drain with `await s.waitIdle()`, which also runs the tasks that completed tasks schedule. When you hold a promise for the final result, use `await s.waitFor(promise)`: `waitIdle()` can stop early when a follow-up task is scheduled some 50 microtasks after a completion. fast-check deprecates `s.waitAll()`, which misses such follow-ups sooner. fast-check permutes the resolution order across runs to explore interleavings. Throw or return `false` to fail. `TypeError` on a non-function.
+- `options` — `fc.assert()` parameters **plus** optional `act`, which is split out and forwarded to `fc.scheduler({act})` (React-style act wrappers). The message may take this slot.
 - `msg` — assertion name.
 
 Example — detecting an order-dependent bug:
@@ -87,7 +89,7 @@ test('finds the interleaving bug', async t => {
     let value = null;
     s.schedule(Promise.resolve()).then(() => (value = 'first'));
     s.schedule(Promise.resolve()).then(() => (value = 'second'));
-    await s.waitAll();
+    await s.waitIdle();
     return value === 'second'; // holds only under one of the two interleavings
   });
   // under a fixed {seed} this is deterministic; the failure carries the seed for replay
@@ -110,8 +112,8 @@ const details: RunDetails<[number, string]> = await t.prop(
 Exported helper types:
 
 - `ArbitraryTuple<Ts extends [unknown, ...unknown[]]>` — maps a value tuple to the matching arbitraries tuple.
-- `PropPredicate<Ts>` — `(...values: Ts) => boolean | void | Promise<boolean | void>`.
-- `SchedulerBody` — `(s: Scheduler) => boolean | void | Promise<boolean | void>`.
+- `PropPredicate<Ts>` — `(...values: Ts) => boolean | void | Promise<boolean | void>`, with fast-check 5's `PredicateExecutionContext` after the values.
+- `SchedulerBody` — `(s: Scheduler) => boolean | void | Promise<boolean | void>`, with the same context after the scheduler.
 - `SchedulerOptions` — `Parameters<[Scheduler]> & {act?: SchedulerAct}`.
 
 ## Design constraints (for contributors)
@@ -127,9 +129,9 @@ tape-six's browser testing serves plain ES modules with an import map (`tape6-se
 
 - `"tape-six-fast-check": "/node_modules/tape-six-fast-check/index.js"`
 - `"fast-check": "/node_modules/fast-check/lib/fast-check.js"`
-- the seven `pure-rand` subpaths fast-check imports, each mapped to its `.js` file under `/node_modules/pure-rand/lib/esm/` (`distribution/uniformBigInt`, `distribution/uniformInt`, `generator/congruential32`, `generator/mersenne`, `generator/xoroshiro128plus`, `generator/xorshift128plus`, `utils/skipN`) — import maps don't apply a package's `exports` table, and the subpath list mirrors fast-check 4.9.0.
+- the `pure-rand` subpaths fast-check imports, each mapped to its `.js` file under `/node_modules/pure-rand/lib/esm/`: `distribution/uniformBigInt`, `distribution/uniformInt`, and `generator/xorshift128plus` for fast-check 5.0.1; fast-check 4.11 also needs `generator/congruential32`, `generator/mersenne`, `generator/xoroshiro128plus`, and `utils/skipN`. Import maps don't apply a package's `exports` table.
 
-Alternatively one CDN entry replaces the fast-check and pure-rand lines: `"fast-check": "https://cdn.jsdelivr.net/npm/fast-check@4/+esm"`. The complete map is in README § In the browser.
+Alternatively one CDN entry replaces the fast-check and pure-rand lines: `"fast-check": "https://cdn.jsdelivr.net/npm/fast-check@5/+esm"`. The complete map is in README § In the browser.
 
 ## Links
 

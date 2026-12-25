@@ -1,6 +1,6 @@
 # tape-six-fast-check
 
-> Property-based testing plugin for tape-six powered by fast-check. Registers two tester methods — `t.prop()` (properties) and `t.scheduler()` (race conditions) — each reporting one aggregate counted assertion with structured counterexample/seed/path data read from `fc.check()` run details (never parsed from text). Peer dependencies: tape-six ^1.16.0, fast-check ^4.
+> Property-based testing plugin for tape-six powered by fast-check. Registers two tester methods — `t.prop()` (properties) and `t.scheduler()` (race conditions) — each reporting one aggregate counted assertion with structured counterexample/seed/path data read from fast-check's run details (never parsed from text). Peer dependencies: tape-six ^1.16.0, fast-check ^4.11.0 or ^5.0.0.
 
 ## Install
 
@@ -10,7 +10,7 @@ npm install --save-dev tape-six-fast-check tape-six fast-check
 
 ```js
 import test from 'tape-six';
-import fc from 'fast-check';
+import * as fc from 'fast-check'; // fast-check 5 has no default export
 import 'tape-six-fast-check'; // side-effect import registers t.prop / t.scheduler
 
 test('addition is commutative', async t => {
@@ -22,11 +22,11 @@ test('addition is commutative', async t => {
 
 ### await t.prop(arbitraries, predicate, options?, msg?)
 
-Runs `fc.check()` over the property and reports one aggregate assertion on the current test. Returns the fast-check `RunDetails`.
+Runs the property with `fc.assert()` and reports one aggregate assertion on the current test. Returns the fast-check `RunDetails`.
 
 - `arbitraries` — non-empty array of fast-check arbitraries, one per predicate argument.
-- `predicate` — `(...values) => boolean | void | Promise<boolean | void>`; **throw or return `false` to fail**, anything else passes; sync or async. Do not call `t.*` assertions inside — the predicate runs up to `numRuns` times.
-- `options` — `fc.check()` parameters (`numRuns`, `seed`, `path`, `endOnFailure`, …). The message may take this slot: `t.prop(arbs, predicate, 'name')`.
+- `predicate` — `(...values) => boolean | void | Promise<boolean | void>`; **throw or return `false` to fail**, anything else passes; sync or async. With fast-check 5 it also receives the execution context `{signal}` after the values. Do not call `t.*` assertions inside — the predicate runs up to `numRuns` times.
+- `options` — `fc.assert()` parameters (`numRuns`, `seed`, `path`, `endOnFailure`, `plugins`, …). Time limits and hooks are plugins: `{plugins: [fc.timeout(1000), fc.beforeEach(reset)]}`. A plugin that throws fails the assertion, with its error in `actual.error`. The message may take this slot: `t.prop(arbs, predicate, 'name')`.
 - `msg` — assertion name; defaults to `'property holds'`.
 
 On failure the assertion's `actual` carries `{counterexample, seed, path, numRuns, numShrinks, error}`. Replay: pass `{seed, path, endOnFailure: true}` in `options`.
@@ -37,8 +37,8 @@ Invalid arguments (empty/non-array arbitraries, non-function predicate) reject w
 
 Race-condition sugar over `fc.asyncProperty(fc.scheduler(), body)`; same reporting and replay mechanics.
 
-- `body` — `(s: Scheduler) => boolean | void | Promise<boolean | void>`; wrap promises with `s.schedule(...)` / `s.scheduleFunction(...)`, drain with `await s.waitAll()`; throw or return `false` to fail.
-- `options` — `fc.check()` parameters plus optional `act`, forwarded to `fc.scheduler({act})`.
+- `body` — `(s: Scheduler) => boolean | void | Promise<boolean | void>`; wrap promises with `s.schedule(...)` / `s.scheduleFunction(...)`, drain with `await s.waitIdle()`, or with `await s.waitFor(promise)` when you hold a promise for the final result; throw or return `false` to fail.
+- `options` — `fc.assert()` parameters plus optional `act`, forwarded to `fc.scheduler({act})`.
 - `msg` — assertion name; defaults to `'scheduled property holds'`.
 
 ## TypeScript
@@ -49,5 +49,5 @@ Race-condition sugar over `fc.asyncProperty(fc.scheduler(), body)`; same reporti
 
 - ES modules only; no build step; no runtime dependencies (both integrations are peers).
 - Always `await` the calls — the assertion reports when the run completes.
-- Browser: use tape-six's import-map setup (tape-six wiki: "Set-up tests", "Environment ‐ Browsers") and add entries for `tape-six-fast-check` (`/node_modules/tape-six-fast-check/index.js`), `fast-check` (`/node_modules/fast-check/lib/fast-check.js`), and the seven `pure-rand` subpaths fast-check imports (import maps don't apply `exports` tables) — or replace the fast-check + pure-rand entries with one CDN entry: `"fast-check": "https://cdn.jsdelivr.net/npm/fast-check@4/+esm"`. Full map: README § In the browser.
+- Browser: use tape-six's import-map setup (tape-six wiki: "Set-up tests", "Environment ‐ Browsers") and add entries for `tape-six-fast-check` (`/node_modules/tape-six-fast-check/index.js`), `fast-check` (`/node_modules/fast-check/lib/fast-check.js`), and the `pure-rand` subpaths fast-check imports (import maps don't apply `exports` tables) — or replace the fast-check + pure-rand entries with one CDN entry: `"fast-check": "https://cdn.jsdelivr.net/npm/fast-check@5/+esm"`. Full map: README § In the browser.
 - Docs: https://github.com/uhop/tape-six-fast-check#readme

@@ -1,5 +1,5 @@
 import test from 'tape-six';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import type {RunDetails, Scheduler} from 'fast-check';
 
 import 'tape-six-fast-check';
@@ -28,6 +28,15 @@ test('types: predicates may be sync or async', async t => {
   t.pass();
 });
 
+test('types: the execution context follows the values', async t => {
+  await t.prop(
+    [fc.nat(), fc.string()],
+    (n, s, {signal}) => n >= 0 && typeof s === 'string' && signal?.aborted === false,
+    {numRuns: 3, plugins: [fc.timeout(10_000)]}
+  );
+  t.pass();
+});
+
 test('types: ArbitraryTuple maps values to arbitraries', async t => {
   const arbitraries: ArbitraryTuple<[number, boolean]> = [fc.nat(), fc.boolean()];
   await t.prop(arbitraries, (n, b) => typeof n === 'number' && typeof b === 'boolean', {
@@ -41,7 +50,7 @@ test('types: t.scheduler receives a Scheduler and accepts options', async t => {
   const details: RunDetails<[Scheduler]> = await t.scheduler(
     async (s: Scheduler) => {
       const wrapped = s.schedule(Promise.resolve(1));
-      await s.waitAll();
+      await s.waitIdle();
       const value: number = await wrapped;
       return value === 1;
     },

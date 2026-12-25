@@ -14,7 +14,7 @@ test('t.scheduler: scheduled tasks drain and complete', async t => {
       const log = [];
       s.schedule(Promise.resolve('a')).then(v => log.push(v));
       s.schedule(Promise.resolve('b')).then(v => log.push(v));
-      await s.waitAll();
+      await s.waitIdle();
       return log.length === 2;
     },
     {numRuns: 10},
@@ -31,7 +31,7 @@ test('t.scheduler: finds an order-dependent bug', async t => {
       let value = null;
       s.schedule(Promise.resolve()).then(() => (value = 'first'));
       s.schedule(Promise.resolve()).then(() => (value = 'second'));
-      await s.waitAll();
+      await s.waitIdle();
       return value === 'second'; // holds only under one of the two interleavings
     },
     {seed: 5, numRuns: 50}
@@ -48,7 +48,7 @@ test('t.scheduler: the message can take the options slot', async t => {
   await t.scheduler.call(
     fake,
     async s => {
-      await s.waitAll();
+      await s.waitIdle();
     },
     'drains an empty scheduler'
   );
@@ -58,7 +58,7 @@ test('t.scheduler: the message can take the options slot', async t => {
 
 test('t.scheduler: the default message is used when none is given', async t => {
   const fake = fakeTester();
-  await t.scheduler.call(fake, async s => s.waitAll(), {numRuns: 3});
+  await t.scheduler.call(fake, async s => s.waitIdle(), {numRuns: 3});
   t.equal(fake.reported[0].message, 'scheduled property holds', 'default message');
 });
 

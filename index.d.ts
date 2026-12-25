@@ -1,4 +1,19 @@
-import type {Arbitrary, Parameters, RunDetails, Scheduler, SchedulerAct} from 'fast-check';
+import type {
+  Arbitrary,
+  Parameters,
+  PluginInstance,
+  RunDetails,
+  Scheduler,
+  SchedulerAct
+} from 'fast-check';
+
+// what fast-check passes after the generated values: its execution context in 5, nothing in 4
+type ContextArgs =
+  NonNullable<PluginInstance<unknown>['decorateRun']> extends (run: infer Run) => unknown
+    ? Run extends (value: never, ...rest: infer Rest) => unknown
+      ? Rest
+      : []
+    : [];
 
 /**
  * Maps a tuple of values to the matching tuple of arbitraries. Used to infer
@@ -11,23 +26,29 @@ export type ArbitraryTuple<Ts extends [unknown, ...unknown[]]> = {
 
 /**
  * Property predicate: throw or return `false` to fail the property; any other
- * outcome (including `undefined`) passes. Sync or async.
+ * outcome (including `undefined`) passes. Sync or async. With fast-check 5 it
+ * receives the execution context (`{signal}`) after the generated values.
  * @see https://github.com/uhop/tape-six-fast-check#tprop
  */
 export type PropPredicate<Ts extends [unknown, ...unknown[]]> = (
-  ...values: Ts
+  ...values: [...Ts, ...ContextArgs]
 ) => boolean | void | Promise<boolean | void>;
 
 /**
  * Scheduler body: receives fast-check's cooperative scheduler; wrap promises
- * with `s.schedule(...)` and drain with `await s.waitAll()` (or `s.waitFor`).
- * Throw or return `false` to fail. @see https://github.com/uhop/tape-six-fast-check#tscheduler
+ * with `s.schedule(...)` and drain with `await s.waitIdle()` (or `s.waitFor`).
+ * Throw or return `false` to fail. With fast-check 5 it receives the execution
+ * context (`{signal}`) after the scheduler.
+ * @see https://github.com/uhop/tape-six-fast-check#tscheduler
  */
-export type SchedulerBody = (s: Scheduler) => boolean | void | Promise<boolean | void>;
+export type SchedulerBody = (
+  s: Scheduler,
+  ...context: ContextArgs
+) => boolean | void | Promise<boolean | void>;
 
 /**
- * Options for {@link Tester.scheduler}: `fc.check()` parameters (`seed`, `path`,
- * `numRuns`, …) plus the scheduler's optional `act` wrapper, passed to `fc.scheduler({act})`.
+ * Options for {@link Tester.scheduler}: `fc.assert()` parameters (`seed`, `path`,
+ * `numRuns`, `plugins`, …) plus the scheduler's optional `act` wrapper, passed to `fc.scheduler({act})`.
  * @see https://github.com/uhop/tape-six-fast-check#tscheduler
  */
 export type SchedulerOptions = Parameters<[Scheduler]> & {act?: SchedulerAct};
@@ -39,10 +60,11 @@ declare module 'tape-six' {
      * aggregate assertion on this test: a counted pass, or a failure carrying
      * the structured counterexample, seed, and replay path (never parsed from
      * message text). Replay a failure with `{seed, path}` in `options`.
-     * Returns the full `fc.check()` run details.
+     * A plugin that throws fails the assertion too, with its error in the payload.
+     * Returns the full fast-check run details.
      * @param arbitraries - non-empty array of arbitraries, one per predicate argument
      * @param predicate - property body; throw or return `false` to fail
-     * @param options - `fc.check()` parameters (`seed`, `path`, `numRuns`, …)
+     * @param options - `fc.assert()` parameters (`seed`, `path`, `numRuns`, `plugins`, …)
      * @param msg - assertion name (defaults to `'property holds'`)
      * @see https://github.com/uhop/tape-six-fast-check#tprop
      */
@@ -62,9 +84,9 @@ declare module 'tape-six' {
      * Race-condition testing sugar: runs `body` under fast-check's cooperative
      * scheduler (`fc.asyncProperty(fc.scheduler(), body)`), exploring task
      * interleavings, and reports one aggregate assertion on this test.
-     * Returns the full `fc.check()` run details.
+     * Returns the full fast-check run details.
      * @param body - receives the scheduler; throw or return `false` to fail
-     * @param options - `fc.check()` parameters plus optional `act`
+     * @param options - `fc.assert()` parameters plus optional `act`
      * @param msg - assertion name (defaults to `'scheduled property holds'`)
      * @see https://github.com/uhop/tape-six-fast-check#tscheduler
      */
@@ -76,3 +98,5 @@ declare module 'tape-six' {
     scheduler(body: SchedulerBody, msg?: string): Promise<RunDetails<[Scheduler]>>;
   }
 }
+
+export {};

@@ -24,7 +24,7 @@ There is no build step and there are no submodules.
 - ES modules (`import`/`export`), no CommonJS in source.
 - Formatted with Prettier — run `npm run lint:fix` before committing.
 - No runtime dependencies — `tape-six` and `fast-check` stay peer dependencies.
-- Never parse fast-check's report/message text — use `fc.check()` run details.
+- Never parse fast-check's report/message text — use its run details.
 - Keep `index.js` and `index.d.ts` in sync.
 
 ## License
