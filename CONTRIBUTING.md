@@ -5,12 +5,12 @@ Thank you for your interest in contributing!
 ## Getting started
 
 ```bash
-git clone https://github.com/uhop/tape-six-fast-check.git
+git clone --recursive https://github.com/uhop/tape-six-fast-check.git
 cd tape-six-fast-check
 npm install
 ```
 
-There is no build step and there are no submodules.
+There is no build step. The wiki is a git submodule in `wiki/`.
 
 ## Development workflow
 

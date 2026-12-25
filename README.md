@@ -143,40 +143,17 @@ test('results keep the order of the input', async t => {
 ### swarm()
 
 ```js
-swarm(arbitraries, build);
-```
-
-Returns a generator for sequences that favor different operations in each run. `fc.oneof()` gives every operation the same chance in every run, so `shift` and `clear` keep a queue nearly empty, and a bug in a long queue stays hidden. `swarm()` draws a new weight for each operation in each run, often zero, so some runs are nearly all `push`. Some runs keep equal weights, to find the bugs that need every operation.
-
-- `arbitraries` — a non-empty **array** of generators, such as one per operation.
-- `build` — gets one generator that draws from them with the run's weights, and returns the generator to use, such as `op => fc.array(op)`. It is called again for each run.
-
-```js
 import {swarm} from 'tape-six-fast-check';
 
-test('a queue behaves like an array', async t => {
-  const push = fc.nat().map(value => ({name: 'push', value}));
-  const shift = fc.constant({name: 'shift'});
-  const clear = fc.constant({name: 'clear'});
-
-  await t.prop([swarm([push, shift, clear], op => fc.array(op, {size: 'medium'}))], ops => {
-    const queue = new Queue();
-    let model = [];
-    for (const {name, value} of ops) {
-      if (name === 'push') {
-        queue.push(value);
-        model.push(value);
-      } else if (name === 'clear') {
-        queue.clear();
-        model = [];
-      } else if (queue.shift() !== model.shift()) return false;
-    }
-    return true;
-  });
-});
+const operations = swarm([push, shift, clear], op => fc.array(op, {size: 'medium'}));
 ```
 
-Set `size`: a sequence stops at 10 operations by default. For [model-based testing](https://fast-check.dev/docs/advanced/model-based-testing/), pass the commands: `swarm(commands, command => fc.commands([command], {size: 'medium'}))`.
+Returns a generator for sequences that favor different operations in each run. With `fc.oneof()`, every operation has the same chance in every run, so `shift` and `clear` keep a queue nearly empty, and a bug in a long queue stays hidden. `swarm()` draws new weights for each run, so some runs are nearly all `push`.
+
+- `arbitraries` — a non-empty **array** of generators, such as one per operation.
+- `build` — gets one generator that draws from them with the run's weights, and returns the generator to use.
+
+For a complete example, commands, and what to expect, see [Swarm testing](https://github.com/uhop/tape-six-fast-check/wiki/Swarm-testing) in the wiki.
 
 ## TypeScript
 
@@ -192,36 +169,19 @@ Exported helper types: `ArbitraryTuple`, `PropPredicate`, `SchedulerBody`, `Sche
 
 The package ships an [Agent Skill](https://agentskills.io/) that teaches coding agents to write property tests with it: how to choose a property, aim the generators, and read a failure. Point your agent at `node_modules/tape-six-fast-check/skills/write-properties/SKILL.md`, or copy that folder to where your agent keeps its skills, such as `.claude/skills/`.
 
-## In the browser
+## Documentation
 
-tape-six runs browser tests off plain ES modules and an import map served by `tape6-server` — the setup is documented in the tape-six wiki: [Set-up tests](https://github.com/uhop/tape-six/wiki/Set-up-tests) and [Environment ‐ Browsers](https://github.com/uhop/tape-six/wiki/Environment-‐-Browsers). To use `t.prop()` / `t.scheduler()` there, extend that import map with this package, `fast-check`, and the `pure-rand` subpaths fast-check imports:
+The [wiki](https://github.com/uhop/tape-six-fast-check/wiki) has the guides, and you can [search it](https://uhop.github.io/wiki-search/app/?wiki=uhop/tape-six-fast-check):
 
-```html
-<script type="importmap">
-  {
-    "imports": {
-      "tape-six": "/node_modules/tape-six/index.js",
-      "tape-six/": "/node_modules/tape-six/src/",
-      "tape-six-fast-check": "/node_modules/tape-six-fast-check/index.js",
-      "fast-check": "/node_modules/fast-check/lib/fast-check.js",
-      "pure-rand/distribution/uniformBigInt": "/node_modules/pure-rand/lib/esm/distribution/uniformBigInt.js",
-      "pure-rand/distribution/uniformInt": "/node_modules/pure-rand/lib/esm/distribution/uniformInt.js",
-      "pure-rand/generator/xorshift128plus": "/node_modules/pure-rand/lib/esm/generator/xorshift128plus.js"
-    }
-  }
-</script>
-```
-
-The `pure-rand` entries are needed because import maps don't apply a package's `exports` table: fast-check imports extensionless subpaths (`pure-rand/distribution/uniformInt`), so each one is mapped to its `.js` file explicitly. The list mirrors fast-check 5.0.1. fast-check 4.11 also imports `generator/congruential32`, `generator/mersenne`, `generator/xoroshiro128plus`, and `utils/skipN`, which map the same way. Alternatively, a single CDN entry replaces the `fast-check` _and_ `pure-rand` lines — the CDN resolves the dependency itself:
-
-```json
-"fast-check": "https://cdn.jsdelivr.net/npm/fast-check@5/+esm"
-```
+- [Swarm testing](https://github.com/uhop/tape-six-fast-check/wiki/Swarm-testing): find bugs in deep states with `swarm()`.
+- [Run in a browser](https://github.com/uhop/tape-six-fast-check/wiki/Run-in-a-browser): the import map that browser tests need.
 
 ## Release notes
 
 - 1.1.0 — fast-check 5 support (fast-check 4 now needs 4.11.0 or later), failures that show the counterexample as text and the number of skipped inputs, an agent skill for writing property tests. With fast-check 5, a predicate gets one more argument: see [`t.prop()`](#tprop).
 - 1.0.0 — Initial release: `t.prop()`, `t.scheduler()`, TypeScript augmentation of `Tester`.
+
+For details, see the full [release notes](https://github.com/uhop/tape-six-fast-check/wiki/Release-notes).
 
 ## License
 

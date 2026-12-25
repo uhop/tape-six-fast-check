@@ -3,17 +3,17 @@
 > `tape-six-fast-check` is a property-based-testing plugin for [tape-six](https://github.com/uhop/tape-six) powered by [fast-check](https://fast-check.dev/). It registers two tester methods — `t.prop()` and `t.scheduler()` — that run `fc.assert()` and report **one aggregate assertion** per call, carrying structured counterexample/seed/path data. It also exports `swarm()`, a generator for swarm testing. Both tape-six and fast-check are peer dependencies.
 
 For project structure and data flow see [ARCHITECTURE.md](./ARCHITECTURE.md).
-Usage docs live in the [README](./README.md) — this project has no wiki by design.
+The [README](./README.md) is the API reference; guides and the full release notes live in the [wiki](https://github.com/uhop/tape-six-fast-check/wiki), a git submodule at `wiki/`.
 
 ## Setup
 
 ```bash
-git clone https://github.com/uhop/tape-six-fast-check.git
+git clone --recursive https://github.com/uhop/tape-six-fast-check.git
 cd tape-six-fast-check
 npm install
 ```
 
-No submodules, no build step. The peers (`tape-six`, `fast-check`) are also devDependencies, so a plain `npm install` makes the tests runnable.
+If you cloned without `--recursive`, run `git submodule update --init`. There is no build step. The peers (`tape-six`, `fast-check`) are also devDependencies, so a plain `npm install` makes the tests runnable.
 
 ## Commands
 
@@ -35,6 +35,7 @@ tape-six-fast-check/
 ├── index.d.ts        # TypeScript definitions + the tape-six Tester augmentation (sole source of types + docs)
 ├── package.json      # Package config; "tape6" section configures test discovery
 ├── skills/           # Agent Skill shipped to consumers through npm: write-properties
+├── wiki/             # GitHub wiki (git submodule): guides and release notes
 └── tests/
     ├── test-prop.js        # t.prop functionality (incl. failure paths via a fake tester)
     ├── test-scheduler.js   # t.scheduler functionality
@@ -81,6 +82,7 @@ test('addition is commutative', async t => {
 - **Do not add runtime dependencies.** Peers stay peers.
 - **Never special-case fast-check's errors with text parsing** — structured run details are the only data source.
 - `skills/write-properties/SKILL.md` teaches the public API to agents: update it with any change to the API or to the fast-check versions it names, and run its code blocks.
+- Edit wiki pages in the `wiki/` submodule, on `master`. After an edit, format them with Prettier and rebuild `search-index.json` with `npx -y wiki-search-index@latest --wiki wiki --repo uhop/tape-six-fast-check`.
 - All public API is typed in `index.d.ts` (including the `declare module 'tape-six'` Tester augmentation). Keep `index.js` and `index.d.ts` in sync.
 - The API surface is the two tester methods, registered as a side effect of the import, and one export, `swarm()`.
 - Always `await` `t.prop(...)` / `t.scheduler(...)` — the assertion reports when the run completes.

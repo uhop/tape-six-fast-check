@@ -9,6 +9,7 @@ index.js       # implementation: t.prop, t.scheduler, registration, swarm()
 index.d.ts     # types + docs, incl. the tape-six Tester interface augmentation
 skills/        # the write-properties Agent Skill, shipped through npm
 tests/         # tape-six test suite (fast-check is the subject and a devDep)
+wiki/          # GitHub wiki (submodule): guides and release notes
 ```
 
 ## Data flow

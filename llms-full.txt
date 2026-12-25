@@ -150,10 +150,11 @@ tape-six's browser testing serves plain ES modules with an import map (`tape6-se
 - `"fast-check": "/node_modules/fast-check/lib/fast-check.js"`
 - the `pure-rand` subpaths fast-check imports, each mapped to its `.js` file under `/node_modules/pure-rand/lib/esm/`: `distribution/uniformBigInt`, `distribution/uniformInt`, and `generator/xorshift128plus` for fast-check 5.0.1; fast-check 4.11 also needs `generator/congruential32`, `generator/mersenne`, `generator/xoroshiro128plus`, and `utils/skipN`. Import maps don't apply a package's `exports` table.
 
-Alternatively one CDN entry replaces the fast-check and pure-rand lines: `"fast-check": "https://cdn.jsdelivr.net/npm/fast-check@5/+esm"`. The complete map is in README § In the browser.
+Alternatively one CDN entry replaces the fast-check and pure-rand lines: `"fast-check": "https://cdn.jsdelivr.net/npm/fast-check@5/+esm"`. The complete map: https://github.com/uhop/tape-six-fast-check/wiki/Run-in-a-browser.
 
 ## Links
 
 - README: https://github.com/uhop/tape-six-fast-check#readme
+- Wiki: https://github.com/uhop/tape-six-fast-check/wiki
 - tape-six: https://github.com/uhop/tape-six
 - fast-check: https://fast-check.dev/
