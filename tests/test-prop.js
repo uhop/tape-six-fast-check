@@ -170,6 +170,15 @@ test(
   }
 );
 
+test('t.prop: a run that skips too many inputs reports how many', async t => {
+  const fake = fakeTester();
+  await t.prop.call(fake, [fc.nat()], () => fc.pre(false), {numRuns: 3, maxSkipsPerRun: 10});
+  const {ok, actual} = fake.reported[0];
+  t.equal(ok, false, 'the assertion failed');
+  t.equal(actual.counterexample, null, 'no input ran to the end');
+  t.equal(actual.numSkips, 31, 'the first skip past numRuns * maxSkipsPerRun stops the run');
+});
+
 test('t.prop: only true or nothing passes', async t => {
   const outcome = async (value, isAsync) => {
     const fake = fakeTester();

@@ -37,6 +37,7 @@ const runChecked = async (tester, property, params, msg, marker, operator) => {
       seed: details.seed,
       path: details.counterexamplePath,
       numRuns: details.numRuns,
+      numSkips: details.numSkips,
       numShrinks: details.numShrinks,
       error
     };

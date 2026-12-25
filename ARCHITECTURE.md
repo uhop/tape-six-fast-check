@@ -32,7 +32,7 @@ returns RunDetails to the caller
 
 ## Key decisions
 
-- **One aggregate assertion per call.** A property run is one logical check no matter how many cases fast-check executes. Success reports a lean counted pass; failure reports `expected: true` and a structured `actual`: `{counterexample, seed, path, numRuns, numShrinks, error}` — read from `RunDetails`, so it survives any fast-check message rewording. Parsing report text is banned (the tape-six family "events stay uniform" rule).
+- **One aggregate assertion per call.** A property run is one logical check no matter how many cases fast-check executes. Success reports a lean counted pass; failure reports `expected: true` and a structured `actual`: `{counterexample, seed, path, numRuns, numSkips, numShrinks, error}` — read from `RunDetails`, so it survives any fast-check message rewording. Parsing report text is banned (the tape-six family "events stay uniform" rule).
 - **Marker in the method's own frame.** tape-six resolves an assertion's location as `stackList[markerIndex]` (default `1`) of the marker's stack — frame 0 is the method that created it, frame 1 its caller. Each public method creates its own marker so frame 1 is always the user's call site; a shared helper creating the marker would shift the location into this plugin.
 - **`fc.assert` with a collector plugin.** fast-check 5 removed `fc.check()`. A plugin whose `onAllRunsComplete` keeps the run details replaces it on 4.11 and 5 alike, with `noDefaultPlugins` turning off fast-check's own throwing reporter. A user's plugin can fail a run by throwing, so a rejection after the details arrive is a failed assertion, and one before them is rethrown.
 - **Always `fc.asyncProperty`, with the predicate unwrapped.** It accepts sync and async predicates in both majors: 5 deprecates it as an alias of `property`, which is synchronous in 4. An async wrapper would hide a synchronous predicate from fast-check 5, and `fc.timeout` would then miss a slow one.
@@ -43,5 +43,5 @@ returns RunDetails to the caller
 ## Boundaries
 
 - tape-six surface used: `registerTesterMethod` (from `tape-six/Tester.js`) and `Tester.reportAssertion`. Nothing else.
-- fast-check surface used: `asyncProperty`, `assert` with `noDefaultPlugins` and `plugins`, `scheduler`, and the `RunDetails` fields `failed`, `counterexample`, `counterexamplePath`, `seed`, `numRuns`, `numShrinks`, `errorInstance`.
+- fast-check surface used: `asyncProperty`, `assert` with `noDefaultPlugins` and `plugins`, `scheduler`, and the `RunDetails` fields `failed`, `counterexample`, `counterexamplePath`, `seed`, `numRuns`, `numSkips`, `numShrinks`, `errorInstance`.
 - The module has **no runtime exports**; `index.d.ts` exports helper types (`ArbitraryTuple`, `PropPredicate`, `SchedulerBody`, `SchedulerOptions`) and augments `tape-six`'s `Tester`.
