@@ -98,6 +98,10 @@ When the code stores, buffers, splits, or evicts items, use a longer size. Then 
 - **Odd values.** `fc.double()` includes `NaN`, infinities, and `-0`; `fc.date()` includes invalid
   dates. Turn them off (`noNaN`, `noDefaultInfinity`, `noInvalidDate`) only when the contract
   excludes them.
+- **Objects.** Half of what `fc.dictionary()` and `fc.record()` make has a null prototype, so a strict
+  comparison with a plain object fails. Pass `{noNullPrototype: true}` unless the contract covers such
+  objects. Generated keys can be `valueOf`, `toString`, or `__proto__`: look a key up with
+  `Object.hasOwn(object, key)`, since `key in object` also finds inherited names.
 - **Valid by construction.** Build valid inputs with `map` and `chain`. `fc.pre(condition)` skips
   an input, and too many skips fail the run.
 
