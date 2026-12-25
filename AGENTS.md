@@ -1,6 +1,6 @@
 # AGENTS.md — tape-six-fast-check
 
-> `tape-six-fast-check` is a property-based-testing plugin for [tape-six](https://github.com/uhop/tape-six) powered by [fast-check](https://fast-check.dev/). It registers two tester methods — `t.prop()` and `t.scheduler()` — that run `fc.assert()` and report **one aggregate assertion** per call, carrying structured counterexample/seed/path data. Both tape-six and fast-check are peer dependencies.
+> `tape-six-fast-check` is a property-based-testing plugin for [tape-six](https://github.com/uhop/tape-six) powered by [fast-check](https://fast-check.dev/). It registers two tester methods — `t.prop()` and `t.scheduler()` — that run `fc.assert()` and report **one aggregate assertion** per call, carrying structured counterexample/seed/path data. It also exports `swarm()`, a generator for swarm testing. Both tape-six and fast-check are peer dependencies.
 
 For project structure and data flow see [ARCHITECTURE.md](./ARCHITECTURE.md).
 Usage docs live in the [README](./README.md) — this project has no wiki by design.
@@ -31,13 +31,14 @@ No submodules, no build step. The peers (`tape-six`, `fast-check`) are also devD
 
 ```
 tape-six-fast-check/
-├── index.js          # The whole plugin: t.prop, t.scheduler, registration
+├── index.js          # The whole plugin: t.prop, t.scheduler, registration, swarm()
 ├── index.d.ts        # TypeScript definitions + the tape-six Tester augmentation (sole source of types + docs)
 ├── package.json      # Package config; "tape6" section configures test discovery
 ├── skills/           # Agent Skill shipped to consumers through npm: write-properties
 └── tests/
     ├── test-prop.js        # t.prop functionality (incl. failure paths via a fake tester)
     ├── test-scheduler.js   # t.scheduler functionality
+    ├── test-swarm.js       # swarm() functionality
     └── test-types.ts       # TS typings smoke test (run via ts-test; type-checked by ts-check)
 ```
 
@@ -60,6 +61,7 @@ This is a **library, not a CLI** — it ships no `bin`. The entire implementatio
 - **Marker mechanics:** each method captures `new Error()` in its own frame; tape-six's `State` resolves the location from `stackList[markerIndex]` with `markerIndex` defaulting to `1` — the caller's frame, i.e. the `t.prop()` call site in the user's test. `t.scheduler` must keep capturing its own marker (delegating capture to a shared helper one frame deeper would point the location at this plugin instead of user code).
 - **v1 predicate contract:** a property body **returns `true` or nothing to pass**; throwing, or returning anything else, fails. `t.*` assertions inside predicates are unsupported — a predicate runs up to `numRuns` times and would re-report on every run. (A scoped sub-tester materializing only the shrunk failing run is a possible later refinement.)
 - **`t.scheduler` is sugar** over `fc.asyncProperty(fc.scheduler(), body)`; the `act` key is split out of the options bag and forwarded to `fc.scheduler({act})`, everything else goes to `fc.assert()`.
+- **`swarm()` returns an arbitrary and knows nothing of tape-six.** It draws weights with `chain`, so they shrink and replay with the values, and mixes in runs with equal weights so that a bug that needs every arbitrary is still found.
 - **Msg-last signatures** with the message allowed in the options slot (`t.prop(arbs, predicate, 'name')`) — the house convention.
 
 ## Usage
@@ -80,5 +82,5 @@ test('addition is commutative', async t => {
 - **Never special-case fast-check's errors with text parsing** — structured run details are the only data source.
 - `skills/write-properties/SKILL.md` teaches the public API to agents: update it with any change to the API or to the fast-check versions it names, and run its code blocks.
 - All public API is typed in `index.d.ts` (including the `declare module 'tape-six'` Tester augmentation). Keep `index.js` and `index.d.ts` in sync.
-- The module exports nothing at runtime — it is a side-effect plugin; the API surface is the two tester methods.
+- The API surface is the two tester methods, registered as a side effect of the import, and one export, `swarm()`.
 - Always `await` `t.prop(...)` / `t.scheduler(...)` — the assertion reports when the run completes.

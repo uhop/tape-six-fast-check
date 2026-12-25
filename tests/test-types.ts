@@ -2,7 +2,7 @@ import test from 'tape-six';
 import * as fc from 'fast-check';
 import type {RunDetails, Scheduler} from 'fast-check';
 
-import 'tape-six-fast-check';
+import {swarm} from 'tape-six-fast-check';
 import type {ArbitraryTuple, PropPredicate, SchedulerOptions} from 'tape-six-fast-check';
 
 test('types: t.prop infers predicate arguments from arbitraries', async t => {
@@ -33,6 +33,28 @@ test('types: the execution context follows the values', async t => {
     [fc.nat(), fc.string()],
     (n, s, {signal}) => n >= 0 && typeof s === 'string' && signal?.aborted === false,
     {numRuns: 3, plugins: [fc.timeout(10_000)]}
+  );
+  t.pass();
+});
+
+test('types: swarm infers the values it draws', async t => {
+  const push = fc.nat().map(value => ({name: 'push' as const, value}));
+  const pop = fc.constant({name: 'pop' as const});
+  await t.prop(
+    [swarm([push, pop], op => fc.array(op))],
+    ops => ops.every(op => (op.name === 'push' ? op.value >= 0 : op.name === 'pop')),
+    {numRuns: 5}
+  );
+  const names: string[] = ['a', 'b'];
+  await t.prop(
+    [
+      swarm(
+        names.map(name => fc.constant(name)),
+        name => fc.array(name)
+      )
+    ],
+    drawn => drawn.every(name => name.length === 1),
+    {numRuns: 5}
   );
   t.pass();
 });

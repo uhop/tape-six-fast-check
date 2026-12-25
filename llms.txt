@@ -1,6 +1,6 @@
 # tape-six-fast-check
 
-> Property-based testing plugin for tape-six powered by fast-check. Registers two tester methods — `t.prop()` (properties) and `t.scheduler()` (race conditions) — each reporting one aggregate counted assertion with structured counterexample/seed/path data read from fast-check's run details (never parsed from text). Peer dependencies: tape-six ^1.16.0, fast-check ^4.11.0 or ^5.0.0.
+> Property-based testing plugin for tape-six powered by fast-check. Registers two tester methods — `t.prop()` (properties) and `t.scheduler()` (race conditions) — each reporting one aggregate counted assertion with structured counterexample/seed/path data read from fast-check's run details (never parsed from text). Exports one generator, `swarm()`, for sequences that favor different operations in each run. Peer dependencies: tape-six ^1.16.0, fast-check ^4.11.0 or ^5.0.0.
 
 ## Install
 
@@ -40,6 +40,15 @@ Race-condition sugar over `fc.asyncProperty(fc.scheduler(), body)`; same reporti
 - `body` — `(s: Scheduler) => boolean | void | Promise<boolean | void>`; wrap promises with `s.schedule(...)` / `s.scheduleFunction(...)`, drain with `await s.waitIdle()`, or with `await s.waitFor(promise)` when you hold a promise for the final result; return `true` or nothing to pass.
 - `options` — `fc.assert()` parameters plus optional `act`, forwarded to `fc.scheduler({act})`.
 - `msg` — assertion name; defaults to `'scheduled property holds'`.
+
+### swarm(arbitraries, build)
+
+`import {swarm} from 'tape-six-fast-check'`. Returns an arbitrary for sequences that favor different operations in each run, which reaches states that `fc.oneof()`, with the same weights in every run, almost never does (a long queue, a deep stack).
+
+- `arbitraries` — non-empty array of arbitraries, such as one per operation.
+- `build` — gets an arbitrary that draws from them with the run's weights, and returns the arbitrary to use: `swarm([push, shift, clear], op => fc.array(op, {size: 'medium'}))`. For commands: `swarm(commands, command => fc.commands([command], {size: 'medium'}))`. Set `size`: sequences stop at 10 items by default.
+
+Invalid arguments throw `TypeError`.
 
 ## TypeScript
 

@@ -3,7 +3,7 @@
 [npm-img]: https://img.shields.io/npm/v/tape-six-fast-check.svg
 [npm-url]: https://npmjs.org/package/tape-six-fast-check
 
-`tape-six-fast-check` brings property-based testing to [tape-six](https://github.com/uhop/tape-six), powered by [fast-check](https://fast-check.dev/): two tester methods — `t.prop()` for properties and `t.scheduler()` for race-condition testing — reported as counted tape-six assertions with **structured** counterexamples, seeds, and replay paths.
+`tape-six-fast-check` brings property-based testing to [tape-six](https://github.com/uhop/tape-six), powered by [fast-check](https://fast-check.dev/): two tester methods — `t.prop()` for properties and `t.scheduler()` for race-condition testing — reported as counted tape-six assertions with **structured** counterexamples, seeds, and replay paths. Its `swarm()` generator reaches deep states that a fixed mix of operations rarely does.
 
 ES modules, TypeScript bindings included. Works wherever tape-six and fast-check run: Node, Deno, Bun, and browsers (with an import map).
 
@@ -139,6 +139,44 @@ test('results keep the order of the input', async t => {
   }, 'the pool keeps the order');
 });
 ```
+
+### swarm()
+
+```js
+swarm(arbitraries, build);
+```
+
+Returns a generator for sequences that favor different operations in each run. `fc.oneof()` gives every operation the same chance in every run, so `shift` and `clear` keep a queue nearly empty, and a bug in a long queue stays hidden. `swarm()` draws a new weight for each operation in each run, often zero, so some runs are nearly all `push`. Some runs keep equal weights, to find the bugs that need every operation.
+
+- `arbitraries` — a non-empty **array** of generators, such as one per operation.
+- `build` — gets one generator that draws from them with the run's weights, and returns the generator to use, such as `op => fc.array(op)`. It is called again for each run.
+
+```js
+import {swarm} from 'tape-six-fast-check';
+
+test('a queue behaves like an array', async t => {
+  const push = fc.nat().map(value => ({name: 'push', value}));
+  const shift = fc.constant({name: 'shift'});
+  const clear = fc.constant({name: 'clear'});
+
+  await t.prop([swarm([push, shift, clear], op => fc.array(op, {size: 'medium'}))], ops => {
+    const queue = new Queue();
+    let model = [];
+    for (const {name, value} of ops) {
+      if (name === 'push') {
+        queue.push(value);
+        model.push(value);
+      } else if (name === 'clear') {
+        queue.clear();
+        model = [];
+      } else if (queue.shift() !== model.shift()) return false;
+    }
+    return true;
+  });
+});
+```
+
+Set `size`: a sequence stops at 10 operations by default. For [model-based testing](https://fast-check.dev/docs/advanced/model-based-testing/), pass the commands: `swarm(commands, command => fc.commands([command], {size: 'medium'}))`.
 
 ## TypeScript
 

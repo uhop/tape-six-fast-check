@@ -54,6 +54,22 @@ export type SchedulerBody = (
  */
 export type SchedulerOptions = Parameters<[Scheduler]> & {act?: SchedulerAct};
 
+type ValueOf<A> = A extends Arbitrary<infer T> ? T : never;
+
+/**
+ * Generator of sequences that favors different arbitraries in each run (swarm testing).
+ * `fc.oneof()` gives each of them the same chance in every run; `swarm()` draws a
+ * weight for each per run, zero about half the time, and some runs keep equal weights.
+ * @param arbitraries - non-empty array of arbitraries, such as one per operation
+ * @param build - turns the weighted choice into the generator to use, such as
+ *   `op => fc.array(op)`; called again for each run
+ * @see https://github.com/uhop/tape-six-fast-check#swarm
+ */
+export function swarm<const As extends readonly Arbitrary<unknown>[], T>(
+  arbitraries: As,
+  build: (arbitrary: Arbitrary<ValueOf<As[number]>>) => Arbitrary<T>
+): Arbitrary<T>;
+
 declare module 'tape-six' {
   interface Tester {
     /**

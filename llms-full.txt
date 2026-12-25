@@ -1,6 +1,6 @@
 # tape-six-fast-check — full reference
 
-> Property-based testing plugin for tape-six powered by fast-check. Registers two tester methods — `t.prop()` (properties) and `t.scheduler()` (race conditions) — each reporting one aggregate counted assertion with structured counterexample/seed/path data read from fast-check's run details (never parsed from text). ES modules only; no build step; no runtime dependencies. Peer dependencies: tape-six ^1.16.0 (`registerTesterMethod`, `Tester.reportAssertion`), fast-check ^4.11.0 or ^5.0.0 (`fc.assert()` with plugins, `RunDetails`).
+> Property-based testing plugin for tape-six powered by fast-check. Registers two tester methods — `t.prop()` (properties) and `t.scheduler()` (race conditions) — each reporting one aggregate counted assertion with structured counterexample/seed/path data read from fast-check's run details (never parsed from text). Exports one generator, `swarm()`, for sequences that favor different operations in each run. ES modules only; no build step; no runtime dependencies. Peer dependencies: tape-six ^1.16.0 (`registerTesterMethod`, `Tester.reportAssertion`), fast-check ^4.11.0 or ^5.0.0 (`fc.assert()` with plugins, `RunDetails`).
 
 ## Install
 
@@ -16,7 +16,7 @@ Importing the package is a side effect that installs both methods on tape-six's 
 import 'tape-six-fast-check';
 ```
 
-Import it once in every test file that uses `t.prop` / `t.scheduler`. A name collision with a different implementation throws loudly at import time (tape-six's plugin rule). The module has no runtime exports.
+Import it once in every test file that uses `t.prop` / `t.scheduler`. A name collision with a different implementation throws loudly at import time (tape-six's plugin rule). The module's one runtime export is `swarm`.
 
 ## await t.prop(arbitraries, predicate, options?, msg?)
 
@@ -95,6 +95,25 @@ test('finds the interleaving bug', async t => {
   // under a fixed {seed} this is deterministic; the failure carries the seed for replay
 });
 ```
+
+## swarm(arbitraries, build)
+
+```js
+import {swarm} from 'tape-six-fast-check';
+
+await t.prop([swarm([push, shift, clear], op => fc.array(op, {size: 'medium'}))], ops => {
+  // apply each operation to the code and to a simple model, and compare
+});
+```
+
+Swarm testing: returns an arbitrary for sequences that favor different operations in each run. `fc.oneof()` keeps the same weights in every run, so operations that undo each other keep the state small, and a bug in a long queue or a deep stack stays hidden. `swarm()` draws a weight per arbitrary for each run, zero about half the time, and keeps equal weights in about one run of ten, for the bugs that need every operation. Shrinking and replay with `{seed, path}` work as usual.
+
+Parameters:
+
+- `arbitraries` — non-empty **array** of arbitraries, such as one per operation. Throws `TypeError` on an empty or non-array value.
+- `build` — `(arbitrary) => Arbitrary<T>`. Gets one arbitrary that draws from `arbitraries` with the run's weights, and returns the arbitrary to use. Called again for each run, so only build the arbitrary in it. Throws `TypeError` on a non-function.
+
+For `fc.commands()`: `swarm(commands, command => fc.commands([command], {size: 'medium'}))`. Sequences and commands stop at 10 items unless `size` is set, and most of the gain is in longer ones.
 
 ## TypeScript
 

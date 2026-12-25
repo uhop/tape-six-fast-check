@@ -77,5 +77,24 @@ async function schedulerMethod(body, options, msg) {
   );
 }
 
+const swarmWeight = fc.oneof(fc.constant(0), fc.integer({min: 1, max: 100}));
+
+export const swarm = (arbitraries, build) => {
+  if (!Array.isArray(arbitraries) || !arbitraries.length)
+    throw new TypeError('swarm: arbitraries must be a non-empty array');
+  if (typeof build != 'function') throw new TypeError('swarm: build must be a function');
+  const weighted = fc
+    .tuple(...arbitraries.map(() => swarmWeight))
+    .filter(weights => weights.some(Boolean))
+    .chain(weights =>
+      build(fc.oneof(...arbitraries.map((arbitrary, i) => ({arbitrary, weight: weights[i]}))))
+    );
+  // equal weights in some runs: drawn weights alone rarely use every arbitrary at once
+  return fc.oneof(
+    {arbitrary: weighted, weight: 9},
+    {arbitrary: build(fc.oneof(...arbitraries)), weight: 1}
+  );
+};
+
 registerTesterMethod('prop', prop);
 registerTesterMethod('scheduler', schedulerMethod);

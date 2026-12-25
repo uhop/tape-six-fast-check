@@ -84,6 +84,16 @@ fc.commands(list, {size: 'medium'}); // up to 100
 
 When the code stores, buffers, splits, or evicts items, use a longer size. Then aim the values:
 
+- **Different operations in each run.** With a fixed `fc.oneof()`, operations that undo each other keep
+  the state small. `swarm()` favors different ones in each run, and so reaches a long queue or a deep
+  stack:
+
+  ```js
+  import {swarm} from 'tape-six-fast-check';
+
+  const operations = swarm([push, shift, clear], op => fc.array(op, {size: 'medium'}));
+  ```
+
 - **Collisions.** `fc.array(fc.integer())` rarely holds a duplicate. For code about equal keys,
   ties, or cache hits, narrow the range: `fc.array(fc.nat({max: 5}))`.
 - **Boundaries in the code.** Mix the code's own limits into the wide range:
@@ -208,6 +218,9 @@ test('Stack behaves like an array', async t => {
   await t.prop([commands], cmds => fc.modelRun(() => ({model: [], real: new Stack()}), cmds));
 });
 ```
+
+To reach deep states, wrap the commands in `swarm()`:
+`swarm([push, pop], command => fc.commands([command], {size: 'medium'}))`.
 
 Use `fc.asyncModelRun` when `run` is async. To replay a failure, pass `fc.commands()` the
 `replayPath` that `counterexampleText` shows, as
