@@ -77,7 +77,7 @@ Race-condition sugar: runs `fc.assert(fc.asyncProperty(fc.scheduler(act?), body)
 
 Parameters:
 
-- `body` — `(s: Scheduler) => boolean | void | Promise<boolean | void>`. Wrap promises with `s.schedule(promise)` or functions with `s.scheduleFunction(fn)`, then drain with `await s.waitIdle()`, which also runs the tasks that completed tasks schedule. When you hold a promise for the final result, use `await s.waitFor(promise)`: `waitIdle()` can stop early when a follow-up task is scheduled some 50 microtasks after a completion. fast-check deprecates `s.waitAll()`, which misses such follow-ups sooner. fast-check permutes the resolution order across runs to explore interleavings. Return `true` or nothing to pass, as in `t.prop()`. `TypeError` on a non-function.
+- `body` — `(s: Scheduler) => boolean | void | Promise<boolean | void>`. Wrap promises with `s.schedule(promise)` or functions with `s.scheduleFunction(fn)`, then drain with `await s.waitIdle()`, which also runs the tasks that completed tasks schedule. When you hold a promise for the final result, use `await s.waitFor(promise)`: `waitIdle()` can stop early when a follow-up task is scheduled long after a completion. fast-check deprecates `s.waitAll()`, which misses such follow-ups sooner. fast-check permutes the resolution order across runs to explore interleavings. Return `true` or nothing to pass, as in `t.prop()`. `TypeError` on a non-function.
 - `options` — `fc.assert()` parameters **plus** optional `act`, which is split out and forwarded to `fc.scheduler({act})` (React-style act wrappers). The message may take this slot.
 - `msg` — assertion name.
 

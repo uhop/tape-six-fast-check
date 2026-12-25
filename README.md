@@ -100,7 +100,7 @@ A plugin that throws fails the assertion, and its error is reported as structure
 await t.scheduler(body, options?, msg?)
 ```
 
-Race-condition testing sugar over `fc.asyncProperty(fc.scheduler(), body)`. The `body` receives fast-check's cooperative [scheduler](https://fast-check.dev/docs/advanced/race-conditions/): wrap promises with `s.schedule(...)` (or `s.scheduleFunction(...)`), drain with `await s.waitIdle()`, and fast-check explores task interleavings across runs. If you hold a promise for the final result, such as a queue's completion, use `await s.waitFor(promise)`: it runs scheduled tasks until that promise settles. Return `true` or nothing to pass, as in `t.prop()`; the same aggregate reporting and replay mechanics apply.
+Race-condition testing sugar over `fc.asyncProperty(fc.scheduler(), body)`. The `body` receives fast-check's cooperative [scheduler](https://fast-check.dev/docs/advanced/race-conditions/): wrap promises with `s.schedule(...)` (or `s.scheduleFunction(...)`), drain with `await s.waitIdle()`, and fast-check explores task interleavings across runs. Return `true` or nothing to pass, as in `t.prop()`; the same aggregate reporting and replay mechanics apply.
 
 - `options` additionally accepts `act` — passed through to `fc.scheduler({act})` (for React-style wrappers).
 
@@ -113,6 +113,28 @@ test('last write wins regardless of interleaving', async t => {
     await s.waitIdle();
     return state !== 'initial';
   }, 'some write always lands');
+});
+```
+
+If your code returns a promise for its result, as a queue or a worker pool does, drain with `await s.waitFor(promise)`. It runs scheduled tasks until that promise settles, while `s.waitIdle()` can stop early when the next task is scheduled late. This example checks that a pool of two workers returns results in the order of its input, whichever task finishes first:
+
+```js
+const mapLimited = async (items, limit, fn) => {
+  const results = [];
+  const entries = items.entries(); // shared: each worker takes the next item
+  const worker = async () => {
+    for (const [i, item] of entries) results[i] = await fn(item);
+  };
+  await Promise.all(Array.from({length: limit}, worker));
+  return results;
+};
+
+test('results keep the order of the input', async t => {
+  await t.scheduler(async s => {
+    const double = s.scheduleFunction(async n => n * 2);
+    const results = await s.waitFor(mapLimited([1, 2, 3, 4], 2, double));
+    return results.join() === '2,4,6,8';
+  }, 'the pool keeps the order');
 });
 ```
 

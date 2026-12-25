@@ -43,6 +43,31 @@ test('t.scheduler: finds an order-dependent bug', async t => {
   t.equal(fake.reported[0].actual.seed, 5, 'the forced seed is reported');
 });
 
+test('t.scheduler: waitFor drains a worker pool', async t => {
+  const pool = store => async (items, limit, fn) => {
+    const results = [];
+    const entries = items.entries();
+    const worker = async () => {
+      for (const [i, item] of entries) store(results, i, await fn(item));
+    };
+    await Promise.all(Array.from({length: limit}, worker));
+    return results;
+  };
+  const keepsOrder = mapLimited => async s => {
+    const double = s.scheduleFunction(async n => n * 2);
+    const results = await s.waitFor(mapLimited([1, 2, 3, 4], 2, double));
+    return results.join() === '2,4,6,8';
+  };
+  const byIndex = pool((results, i, value) => (results[i] = value));
+  const byCompletion = pool((results, _, value) => results.push(value));
+
+  await t.scheduler(keepsOrder(byIndex), 'storing by index keeps the order');
+
+  const fake = fakeTester();
+  await t.scheduler.call(fake, keepsOrder(byCompletion), {seed: 5});
+  t.equal(fake.reported[0].ok, false, 'storing by completion is caught');
+});
+
 test('t.scheduler: the message can take the options slot', async t => {
   const fake = fakeTester();
   await t.scheduler.call(
