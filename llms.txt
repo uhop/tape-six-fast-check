@@ -29,7 +29,7 @@ Runs the property with `fc.assert()` and reports one aggregate assertion on the 
 - `options` — `fc.assert()` parameters (`numRuns`, `seed`, `path`, `endOnFailure`, `plugins`, …). Time limits and hooks are plugins: `{plugins: [fc.timeout(1000), fc.beforeEach(reset)]}`. A plugin that throws fails the assertion, with its error in `actual.error`. The message may take this slot: `t.prop(arbs, predicate, 'name')`.
 - `msg` — assertion name; defaults to `'property holds'`.
 
-On failure the assertion's `actual` carries `{counterexample, seed, path, numRuns, numSkips, numShrinks, error}`. When `fc.pre()` rejects too many inputs, the run fails with `counterexample` and `error` both `null`, and `numSkips` counts the rejected ones. Replay: pass `{seed, path, endOnFailure: true}` in `options`.
+On failure the assertion's `actual` carries `{counterexample, counterexampleText, seed, path, numRuns, numSkips, numShrinks, error}`. When `fc.pre()` rejects too many inputs, the run fails with `counterexample` and `error` both `null`, and `numSkips` counts the rejected ones. `counterexampleText` is the counterexample printed by `fc.stringify()`: read it for values from `fc.gen()`, `fc.commands()`, or `fc.scheduler()`. Replay: pass `{seed, path, endOnFailure: true}` in `options`; for `fc.commands()`, also pass it the `replayPath` that `counterexampleText` shows.
 
 Invalid arguments (empty/non-array arbitraries, non-function predicate) reject with `TypeError`.
 

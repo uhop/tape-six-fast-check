@@ -77,6 +77,8 @@ await t.prop([fc.array(fc.integer())], mySortIsStable, {
 });
 ```
 
+The report also has the counterexample as text, `counterexampleText`, printed by `fc.stringify()`. It shows what plain data can't, such as values drawn with `fc.gen()` and the command names of `fc.commands()`.
+
 ### Plugins
 
 fast-check [plugins](https://fast-check.dev/docs/reference/configuration/plugins/) set time limits, run hooks around each run, and skip repeated values. Pass them in `options.plugins`:

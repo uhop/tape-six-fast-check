@@ -130,9 +130,9 @@ Run the file directly, such as `node tests/test-name.js`, and judge it by its ex
 
 ## Read a failure
 
-The failed assertion's `actual` holds `{counterexample, seed, path, numRuns, numSkips, numShrinks,
-error}`. `counterexample` lists the shrunk arguments, and `error` is what the predicate or a plugin
-threw.
+The failed assertion's `actual` holds `{counterexample, counterexampleText, seed, path, numRuns,
+numSkips, numShrinks, error}`. `counterexampleText` prints the shrunk arguments, `counterexample` holds
+them as data, and `error` is what the predicate or a plugin threw.
 
 1. Replay it while you work, with the reported values:
    `t.prop(arbitraries, predicate, {seed: 42, path: '0:1:1', endOnFailure: true})`. Changing a
@@ -142,12 +142,8 @@ threw.
 3. After the fix, keep the counterexample as an example test or in `examples`, and remove `seed` and
    `path`, so later runs try new inputs.
 
-Special cases:
-
-- `counterexample` and `error` both `null`, with a large `numSkips`: `fc.pre()` rejected too many
-  inputs. Generate valid ones.
-- `fc.gen()` shows `null`, and `fc.commands()` loses its command names. Print them from the returned
-  details: `console.log(fc.stringify(details.counterexample))`.
+When `counterexample` and `error` are both `null` and `numSkips` is large, `fc.pre()` rejected too many
+inputs. Generate valid ones.
 
 ## Race conditions
 
@@ -210,7 +206,7 @@ test('Stack behaves like an array', async t => {
 ```
 
 Use `fc.asyncModelRun` when `run` is async. To replay a failure, pass `fc.commands()` the
-`replayPath` that `fc.stringify(details.counterexample)` prints, as
+`replayPath` that `counterexampleText` shows, as
 `fc.commands([…], {replayPath: 'Y:B'})`, beside `seed` and `path`: without it, fast-check throws
 "Unable to replay".
 

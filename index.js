@@ -34,6 +34,7 @@ const runChecked = async (tester, property, params, msg, marker, operator) => {
     // structured run details only — never parsed from fc's report text
     assertion.actual = {
       counterexample: details.counterexample,
+      counterexampleText: details.counterexample && fc.stringify(details.counterexample),
       seed: details.seed,
       path: details.counterexamplePath,
       numRuns: details.numRuns,

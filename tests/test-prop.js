@@ -170,6 +170,35 @@ test(
   }
 );
 
+test('t.prop: the counterexample is reported as text too', async t => {
+  const textOf = async (arb, predicate) => {
+    const fake = fakeTester();
+    await t.prop.call(fake, [arb], predicate, {seed: 1});
+    return fake.reported[0].actual.counterexampleText;
+  };
+  class Push {
+    check() {
+      return true;
+    }
+    run() {
+      throw new Error('boom');
+    }
+    toString() {
+      return 'push()';
+    }
+  }
+  t.equal(await textOf(fc.constant(NaN), () => false), '[Number.NaN]');
+  t.equal(await textOf(fc.gen(), g => g(fc.nat) < 5), '[[5]]', 'drawn values');
+  t.matchString(
+    await textOf(fc.commands([fc.constant(new Push())]), cmds =>
+      fc.modelRun(() => ({model: {}, real: {}}), cmds)
+    ),
+    /^\[push\(\) \/\*replayPath="[^"]+"\*\/\]$/,
+    'command names and their replayPath'
+  );
+  t.equal(await textOf(fc.nat(), () => fc.pre(false)), null, 'no counterexample, no text');
+});
+
 test('t.prop: a run that skips too many inputs reports how many', async t => {
   const fake = fakeTester();
   await t.prop.call(fake, [fc.nat()], () => fc.pre(false), {numRuns: 3, maxSkipsPerRun: 10});
