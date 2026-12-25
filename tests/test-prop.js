@@ -170,6 +170,21 @@ test(
   }
 );
 
+test('t.prop: only true or nothing passes', async t => {
+  const outcome = async (value, isAsync) => {
+    const fake = fakeTester();
+    await t.prop.call(fake, [fc.nat()], isAsync ? async () => value : () => value, {numRuns: 1});
+    return fake.reported[0].ok;
+  };
+  for (const isAsync of [false, true]) {
+    const kind = isAsync ? 'async' : 'sync';
+    for (const value of [true, undefined])
+      t.equal(await outcome(value, isAsync), true, `${kind} ${value} passes`);
+    for (const value of [false, 0, 1, '', 'x', null, [], {}])
+      t.equal(await outcome(value, isAsync), false, `${kind} ${JSON.stringify(value)} fails`);
+  }
+});
+
 test('t.prop: async predicates are supported', async t => {
   const details = await t.prop(
     [fc.nat({max: 1000})],

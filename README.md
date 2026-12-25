@@ -53,7 +53,7 @@ await t.prop(arbitraries, predicate, options?, msg?)
 Runs the given property with `fc.assert()` and reports one aggregate assertion on the current test. Returns the full fast-check [run details](https://fast-check.dev/docs/reference/runners/#run-details).
 
 - `arbitraries` — a non-empty **array** of fast-check arbitraries, one per predicate argument.
-- `predicate` — the property body: `(...values) => boolean | void | Promise<boolean | void>`. **Throw or return `false` to fail**; any other outcome passes. Sync or async. With fast-check 5, the predicate also receives the [execution context](https://fast-check.dev/docs/api/interfaces/PredicateExecutionContext/) after the values.
+- `predicate` — the property body: `(...values) => boolean | void | Promise<boolean | void>`. **Return `true` or nothing to pass.** Throwing, or returning anything else, fails. Sync or async. With fast-check 5, the predicate also receives the [execution context](https://fast-check.dev/docs/api/interfaces/PredicateExecutionContext/) after the values.
 - `options` — [`fc.assert()` parameters](https://fast-check.dev/docs/api/interfaces/Parameters/): `numRuns`, `seed`, `path`, `endOnFailure`, `plugins`, …
 - `msg` — the assertion name (defaults to `'property holds'`). May take the options slot: `t.prop(arbs, predicate, 'name')`.
 
@@ -100,7 +100,7 @@ A plugin that throws fails the assertion, and its error is reported as structure
 await t.scheduler(body, options?, msg?)
 ```
 
-Race-condition testing sugar over `fc.asyncProperty(fc.scheduler(), body)`. The `body` receives fast-check's cooperative [scheduler](https://fast-check.dev/docs/advanced/race-conditions/): wrap promises with `s.schedule(...)` (or `s.scheduleFunction(...)`), drain with `await s.waitIdle()`, and fast-check explores task interleavings across runs. If you hold a promise for the final result, such as a queue's completion, use `await s.waitFor(promise)`: it runs scheduled tasks until that promise settles. Throw or return `false` to fail; the same aggregate reporting and replay mechanics as `t.prop()` apply.
+Race-condition testing sugar over `fc.asyncProperty(fc.scheduler(), body)`. The `body` receives fast-check's cooperative [scheduler](https://fast-check.dev/docs/advanced/race-conditions/): wrap promises with `s.schedule(...)` (or `s.scheduleFunction(...)`), drain with `await s.waitIdle()`, and fast-check explores task interleavings across runs. If you hold a promise for the final result, such as a queue's completion, use `await s.waitFor(promise)`: it runs scheduled tasks until that promise settles. Return `true` or nothing to pass, as in `t.prop()`; the same aggregate reporting and replay mechanics apply.
 
 - `options` additionally accepts `act` — passed through to `fc.scheduler({act})` (for React-style wrappers).
 

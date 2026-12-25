@@ -25,8 +25,8 @@ export type ArbitraryTuple<Ts extends [unknown, ...unknown[]]> = {
 };
 
 /**
- * Property predicate: throw or return `false` to fail the property; any other
- * outcome (including `undefined`) passes. Sync or async. With fast-check 5 it
+ * Property predicate: return `true` or nothing to pass; throwing, or returning
+ * anything else, fails the property. Sync or async. With fast-check 5 it
  * receives the execution context (`{signal}`) after the generated values.
  * @see https://github.com/uhop/tape-six-fast-check#tprop
  */
@@ -37,7 +37,7 @@ export type PropPredicate<Ts extends [unknown, ...unknown[]]> = (
 /**
  * Scheduler body: receives fast-check's cooperative scheduler; wrap promises
  * with `s.schedule(...)` and drain with `await s.waitIdle()` (or `s.waitFor`).
- * Throw or return `false` to fail. With fast-check 5 it receives the execution
+ * Return `true` or nothing to pass. With fast-check 5 it receives the execution
  * context (`{signal}`) after the scheduler.
  * @see https://github.com/uhop/tape-six-fast-check#tscheduler
  */
@@ -63,7 +63,7 @@ declare module 'tape-six' {
      * A plugin that throws fails the assertion too, with its error in the payload.
      * Returns the full fast-check run details.
      * @param arbitraries - non-empty array of arbitraries, one per predicate argument
-     * @param predicate - property body; throw or return `false` to fail
+     * @param predicate - property body; return `true` or nothing to pass
      * @param options - `fc.assert()` parameters (`seed`, `path`, `numRuns`, `plugins`, …)
      * @param msg - assertion name (defaults to `'property holds'`)
      * @see https://github.com/uhop/tape-six-fast-check#tprop
@@ -85,7 +85,7 @@ declare module 'tape-six' {
      * scheduler (`fc.asyncProperty(fc.scheduler(), body)`), exploring task
      * interleavings, and reports one aggregate assertion on this test.
      * Returns the full fast-check run details.
-     * @param body - receives the scheduler; throw or return `false` to fail
+     * @param body - receives the scheduler; return `true` or nothing to pass
      * @param options - `fc.assert()` parameters plus optional `act`
      * @param msg - assertion name (defaults to `'scheduled property holds'`)
      * @see https://github.com/uhop/tape-six-fast-check#tscheduler
